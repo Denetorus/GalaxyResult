@@ -10,6 +10,7 @@ namespace Galaxy\Result {
 }
 
 namespace Galaxy\Result\Tests {
+
     use Galaxy\Result\GResult;
     use InvalidArgumentException;
     use LogicException;
@@ -41,6 +42,7 @@ namespace Galaxy\Result\Tests {
 
     final class GResultTest extends TestCase
     {
+
         protected function tearDown(): void
         {
             FreshEntropy::$bytes = null;
@@ -53,8 +55,14 @@ namespace Galaxy\Result\Tests {
                 $result->isSuccess(), $result->getCode(), $result->getConsoleCode()];
         }
 
-        private function rejects(GResult $result, callable $action, string $exception = InvalidArgumentException::class, ?GResult $source = null): void
+        private function rejects(
+            GResult $result,
+            callable $action,
+            string $exception = InvalidArgumentException::class,
+            ?GResult $source = null
+        ): void
         {
+
             $before = $this->resultState($result);
             $sourceBefore = $source === null ? null : $this->resultState($source);
             try {
@@ -67,10 +75,12 @@ namespace Galaxy\Result\Tests {
                     self::assertSame($sourceBefore, $this->resultState($source));
                 }
             }
+
         }
 
         public function testEmptyResultAndExactExplicitName(): void
         {
+
             $result = new GResult([], '  Task -> Name  ');
             self::assertSame('  Task -> Name  ', $result->getName());
             self::assertSame('', (new GResult(name: ''))->getName());
@@ -81,33 +91,44 @@ namespace Galaxy\Result\Tests {
             self::assertSame([], $result->getMessages());
             self::assertSame([], $result->getWarnings());
             self::assertSame([], $result->getErrors());
+
         }
 
         public function testDerivedNameFallbackAndSafeTrace(): void
         {
+
             self::assertSame(self::class, (new GResult())->getName());
             self::assertSame(FreshResultFactory::class, FreshResultFactory::make()->getName());
             self::assertSame('GResult', freshResultWithoutClass()->getName());
             $source = file_get_contents((new ReflectionClass(GResult::class))->getFileName());
             self::assertStringContainsString('DEBUG_BACKTRACE_IGNORE_ARGS', $source);
             self::assertStringNotContainsString('DEBUG_BACKTRACE_PROVIDE_OBJECT', $source);
+
         }
 
         public function testNativeLifecycleAndRepeatedConstructionAreClosed(): void
         {
+
             $result = new GResult(name: 'Original');
             $result->setData('value', 1);
             $this->rejects($result, static fn () => $result->__construct(name: 'Changed'), LogicException::class);
             self::assertTrue((new ReflectionMethod(GResult::class, '__clone'))->isPrivate());
-            try { clone $result; self::fail('Native cloning must be inaccessible.'); }
-            catch (\Error) { self::assertSame('Original', $result->getName()); }
+            try {
+                clone $result;
+                self::fail('Native cloning must be inaccessible.');
+            }
+            catch (\Error) {
+                self::assertSame('Original', $result->getName());
+            }
             $this->rejects($result, static fn () => serialize($result), LogicException::class);
             $this->expectException(LogicException::class);
             unserialize('O:21:"Galaxy\\Result\\GResult":0:{}');
+
         }
 
         public function testApiAndSourceInventoryMatchTheCleanAdr(): void
         {
+
             $class = new ReflectionClass(GResult::class);
             self::assertTrue($class->isFinal());
             $expected = ['__construct', '__serialize', '__unserialize', 'getName', 'isSuccess', 'getCode', 'getConsoleCode',
@@ -115,21 +136,55 @@ namespace Galaxy\Result\Tests {
                 'clearData', 'copyDataFrom', 'addMessage', 'addWarning', 'addError', 'getMessages', 'getWarnings',
                 'getErrors', 'getEntry', 'updateEntry', 'removeMessage', 'removeWarning', 'removeError',
                 'clearMessages', 'clearWarnings', 'clearErrors', 'copyMessagesFrom', 'copyWarningsFrom', 'copyErrorsFrom'];
-            $actual = array_map(static fn (ReflectionMethod $method): string => $method->getName(), $class->getMethods(ReflectionMethod::IS_PUBLIC));
+            $actual = array_map(
+                static fn (ReflectionMethod $method): string => $method->getName(),
+                $class->getMethods(
+                    ReflectionMethod::IS_PUBLIC
+                )
+            );
             sort($expected);
             sort($actual);
             self::assertSame($expected, $actual);
-            self::assertSame(['limits', 'name'], array_map(static fn ($parameter): string => $parameter->getName(), $class->getConstructor()->getParameters()));
-            foreach (['DeliveryMode', 'DispatchFailure', 'MessageDispatcher', 'MessageHandler', 'MessageRetention', 'MessageStyle', 'SilentHandler'] as $type) {
+            self::assertSame(
+                [
+                    'limits',
+                    'name'
+                ],
+                array_map(
+                    static fn ($parameter): string => $parameter->getName(),
+                    $class->getConstructor()->getParameters()
+                )
+            );
+            foreach ([
+                    'DeliveryMode',
+                    'DispatchFailure',
+                    'MessageDispatcher',
+                    'MessageHandler',
+                    'MessageRetention',
+                    'MessageStyle',
+                    'SilentHandler'
+                ] as $type) {
                 self::assertFalse(class_exists('Galaxy\\Result\\' . $type));
                 self::assertFalse(interface_exists('Galaxy\\Result\\' . $type));
             }
+
         }
 
         public function testDataKeysTypesMissingAndNull(): void
         {
+
             $result = new GResult();
-            $data = ['null' => null, 'bool' => false, 'zero' => 0, 'float' => 0.0, 'bytes' => "\xFF\0", 'array' => [5 => true, '05' => []]];
+            $data = [
+                'null' => null,
+                'bool' => false,
+                'zero' => 0,
+                'float' => 0.0,
+                'bytes' => "\xFF\0",
+                'array' => [
+                    5 => true,
+                    '05' => []
+                ]
+            ];
             self::assertSame($result, $result->replaceData($data));
             self::assertSame($data, $result->getAllData());
             self::assertTrue($result->hasData('null'));
@@ -138,10 +193,12 @@ namespace Galaxy\Result\Tests {
             self::assertFalse($result->removeData('missing'));
             $this->expectException(OutOfBoundsException::class);
             $result->getData('missing');
+
         }
 
         public function testInputAliasesAndReturnedSnapshotsAreDetached(): void
         {
+
             $value = 'original';
             $shared = ['value' => &$value];
             $input = ['first' => &$shared, 'second' => &$shared];
@@ -170,6 +227,7 @@ namespace Galaxy\Result\Tests {
             $result->setData('new', $update);
             $value = 'latest';
             self::assertSame('later', $result->getData('new')['nested']['value']);
+
         }
 
         public static function invalidValueKinds(): iterable
@@ -182,6 +240,7 @@ namespace Galaxy\Result\Tests {
         #[DataProvider('invalidValueKinds')]
         public function testUnsupportedValuesRejectAllPayloadMutationsAtomically(string $kind): void
         {
+
             $invalid = match ($kind) {
                 'object' => new \stdClass(), 'closure' => static fn () => null,
                 'throwable' => new \RuntimeException('synthetic private detail'),
@@ -199,17 +258,21 @@ namespace Galaxy\Result\Tests {
             foreach ($actions as $action) {
                 $this->rejects($result, $action);
             }
+
         }
 
         public function testResourcesAndCyclesRejectWithoutPublishing(): void
         {
+
             $result = new GResult();
             $result->setData('keep', true);
             $resource = fopen('php://memory', 'r+');
             try {
                 $this->rejects($result, static fn () => $result->setData('resource', $resource));
                 $this->rejects($result, static fn () => $result->addError(1, 'resource', ['value' => $resource]));
-            } finally { fclose($resource); }
+            } finally {
+                fclose($resource);
+            }
             $direct = [];
             $direct['self'] = &$direct;
             $first = [];
@@ -219,16 +282,19 @@ namespace Galaxy\Result\Tests {
                 $this->rejects($result, static fn () => $result->replaceData(['cycle' => $cycle]));
                 $this->rejects($result, static fn () => $result->addMessage('cycle', $cycle));
             }
+
         }
 
         public static function invalidLimits(): iterable
         {
+
             yield 'unknown' => [['other' => 1]];
             foreach (['maxDepth', 'maxValueNodes', 'maxStringBytes', 'maxEntries'] as $key) {
                 foreach ([0, -1, '2', 2.0, true, null] as $index => $value) {
                     yield $key . '-' . $index => [[$key => $value]];
                 }
             }
+
         }
 
         #[DataProvider('invalidLimits')]
@@ -240,18 +306,31 @@ namespace Galaxy\Result\Tests {
 
         public function testConfirmedDefaultsAndConfigurationReferenceIsolation(): void
         {
+
             $property = new ReflectionProperty(GResult::class, 'limits');
             self::assertTrue($property->isPrivate());
             self::assertTrue($property->isReadOnly());
-            self::assertSame(['maxDepth' => 32, 'maxValueNodes' => 100000, 'maxStringBytes' => 16777216, 'maxEntries' => 4096], $property->getValue(new GResult()));
+            self::assertSame(
+                [
+                    'maxDepth' => 32,
+                    'maxValueNodes' => 100000,
+                    'maxStringBytes' => 16777216,
+                    'maxEntries' => 4096
+                ],
+                $property->getValue(
+                    new GResult()
+                )
+            );
             $depth = 1;
             $result = new GResult(['maxDepth' => &$depth]);
             $depth = 20;
             $this->rejects($result, static fn () => $result->setData('deep', ['value' => 1]));
+
         }
 
         public function testDepthRootsAndExpandedAliasNodeLimit(): void
         {
+
             $shallow = new GResult(['maxDepth' => 1]);
             $shallow->setData('leaf', 1);
             $uid = $shallow->addMessage('context root', ['leaf' => 1]);
@@ -264,11 +343,24 @@ namespace Galaxy\Result\Tests {
             $entries = new GResult(['maxValueNodes' => 20]);
             $large = array_fill(0, 6, null);
             $uid = $entries->addMessage('keep');
-            $this->rejects($entries, static fn () => $entries->updateEntry($uid, ['context' => ['a' => &$large, 'b' => &$large]]));
+            $this->rejects(
+                $entries,
+                static fn () => $entries->updateEntry(
+                    $uid,
+                    [
+                        'context' => [
+                            'a' => &$large,
+                            'b' => &$large
+                        ]
+                    ]
+                )
+            );
+
         }
 
         public function testStringKeysValuesAndIndependentBudgets(): void
         {
+
             $bounded = new GResult(['maxStringBytes' => 2]);
             $bounded->setData('a', 'x');
             $this->rejects($bounded, static fn () => $bounded->setData('b', ''));
@@ -280,10 +372,12 @@ namespace Galaxy\Result\Tests {
             $entryBytes = new GResult(['maxStringBytes' => 64], 'R');
             $entryBytes->setData('v', str_repeat('d', 63));
             $this->rejects($entryBytes, static fn () => $entryBytes->addMessage(''));
+
         }
 
         public function testRepeatedStringReferencesConsumeBytesForEveryOccurrence(): void
         {
+
             $value = 'xy';
             $result = new GResult(['maxStringBytes' => 6]);
             $result->replaceData(['a' => &$value, 'b' => &$value]);
@@ -291,9 +385,11 @@ namespace Galaxy\Result\Tests {
             $value = 'changed';
             self::assertSame(['a' => 'xy', 'b' => 'xy'], $result->getAllData());
             self::assertSame(1, $result->getDataRevision());
+
         }
         public function testRevisionUsesTypesOrderAndSignedFloatZero(): void
         {
+
             $result = new GResult();
             $result->clearData()->replaceData([]);
             self::assertFalse($result->removeData('absent'));
@@ -314,10 +410,12 @@ namespace Galaxy\Result\Tests {
             self::assertSame(7, $result->getDataRevision());
             $result->clearData()->clearData();
             self::assertSame(8, $result->getDataRevision());
+
         }
 
         public function testDataCopyPreservesNumericKeysAndAdvancesOnlyChangedSides(): void
         {
+
             $source = new GResult();
             $source->replaceData([5 => 'five', 'same' => ['source' => true]]);
             $receiver = new GResult();
@@ -333,10 +431,12 @@ namespace Galaxy\Result\Tests {
             $receiver->copyDataFrom($source, true);
             self::assertSame(2, $receiver->getDataRevision());
             self::assertSame(2, $source->getDataRevision());
+
         }
 
         public function testDataCopyFailureAndSelfCopyPreserveBothSides(): void
         {
+
             $source = new GResult();
             $source->setData('value', str_repeat('x', 20));
             $receiver = new GResult(['maxStringBytes' => 10]);
@@ -345,10 +445,12 @@ namespace Galaxy\Result\Tests {
                 $this->rejects($receiver, static fn () => $receiver->copyDataFrom($source, $clear), source: $source);
             }
             $this->rejects($source, static fn () => $source->copyDataFrom($source, true), LogicException::class);
+
         }
 
         public function testSourceRevisionOverflowCannotPartiallyPublishDataCopy(): void
         {
+
             $source = new GResult();
             $source->setData('new', 1);
             $receiver = new GResult();
@@ -356,22 +458,45 @@ namespace Galaxy\Result\Tests {
             $revision = new ReflectionProperty(GResult::class, 'revision');
             self::assertTrue($revision->isPrivate());
             $revision->setValue($source, PHP_INT_MAX);
-            $this->rejects($receiver, static fn () => $receiver->copyDataFrom($source, true), OverflowException::class, $source);
+            $this->rejects(
+                $receiver,
+                static fn () => $receiver->copyDataFrom(
+                    $source,
+                    true
+                ),
+                OverflowException::class,
+                $source
+            );
             $revision->setValue($receiver, PHP_INT_MAX);
             $this->rejects($receiver, static fn () => $receiver->setData('different', true), OverflowException::class);
             $receiver->setData('old', 2);
             self::assertSame(PHP_INT_MAX, $receiver->getDataRevision());
+
         }
 
         public function testEntryShapeUidOriginOrderAndBusinessStatus(): void
         {
+
             $result = new GResult(name: 'Origin');
             $message = $result->addMessage('message', ['null' => null]);
             $warning = $result->addWarning(1, 'warning');
             self::assertTrue($result->isSuccess());
             self::assertSame(0, $result->getCode());
             self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $message);
-            self::assertSame(['uid' => $message, 'originPath' => 'Origin', 'text' => 'message', 'code' => null, 'context' => ['null' => null]], $result->getEntry($message));
+            self::assertSame(
+                [
+                    'uid' => $message,
+                    'originPath' => 'Origin',
+                    'text' => 'message',
+                    'code' => null,
+                    'context' => [
+                        'null' => null
+                    ]
+                ],
+                $result->getEntry(
+                    $message
+                )
+            );
             self::assertSame([$message], array_keys($result->getMessages()));
             self::assertSame([$warning], array_keys($result->getWarnings()));
             $first = $result->addError(7, 'first');
@@ -389,6 +514,7 @@ namespace Galaxy\Result\Tests {
             self::assertSame(0, $result->getCode());
             self::assertTrue($result->isSuccess());
             self::assertSame(0, $result->getDataRevision());
+
         }
 
         public static function invalidCodes(): iterable
@@ -403,6 +529,7 @@ namespace Galaxy\Result\Tests {
         #[DataProvider('invalidCodes')]
         public function testZeroAndNegativeCodesRejectAddAndUpdateAtomically(string $method, int $code): void
         {
+
             $result = new GResult();
             $result->setData('keep', true);
             $result->addMessage('message');
@@ -415,10 +542,12 @@ namespace Galaxy\Result\Tests {
             self::assertSame(1, $result->getDataRevision());
             $result->updateEntry($uid, ['code' => 1]);
             self::assertSame(1, $result->getEntry($uid)['code']);
+
         }
 
         public function testExceptionsDoNotCreateEntriesAndWarningKeepsSuccess(): void
         {
+
             $result = new GResult();
             $this->rejects($result, static fn () => $result->addWarning(0, 'bad'));
             self::assertTrue($result->isSuccess());
@@ -429,16 +558,19 @@ namespace Galaxy\Result\Tests {
             self::assertCount(1, $result->getWarnings());
             self::assertSame([], $result->getMessages());
             self::assertSame([], $result->getErrors());
+
         }
 
         public static function invalidChanges(): iterable
         {
+
             foreach (['uid', 'originPath', 'category', 'style', 'deliveries', 'unknown'] as $field) {
                 yield $field => [[$field => null]];
             }
             yield 'message code' => [['code' => 1]];
             yield 'text' => [['text' => 1]];
             yield 'context' => [['context' => null]];
+
         }
 
         #[DataProvider('invalidChanges')]
@@ -451,23 +583,41 @@ namespace Galaxy\Result\Tests {
 
         public function testCodeUpdateRequiresAnInteger(): void
         {
+
             $result = new GResult();
             foreach ([$result->addWarning(1, 'warning'), $result->addError(1, 'error')] as $uid) {
                 foreach (['1', 1.0, true, null, []] as $code) {
                     $this->rejects($result, static fn () => $result->updateEntry($uid, ['code' => $code]));
                 }
             }
+
         }
 
         public function testUnknownUidWrongCategoryRemovalAndLocalClear(): void
         {
+
             $result = new GResult();
             $message = $result->addMessage('message');
             $warning = $result->addWarning(1, 'warning');
             $error = $result->addError(1, 'error');
-            foreach ([static fn () => $result->getEntry('missing'), static fn () => $result->updateEntry('missing', [])] as $action) {
-                try { $action(); self::fail('Unknown UID must throw.'); }
-                catch (OutOfBoundsException) { self::assertCount(1, $result->getErrors()); }
+            foreach ([
+                    static fn () => $result->getEntry(
+                        'missing'
+                    ),
+                    static fn () => $result->updateEntry(
+                        'missing',
+                        []
+                    )
+                ] as $action) {
+
+                try {
+                    $action();
+                    self::fail('Unknown UID must throw.');
+                }
+                catch (OutOfBoundsException) {
+                    self::assertCount(1, $result->getErrors());
+                }
+
             }
             self::assertFalse($result->removeMessage($warning));
             self::assertFalse($result->removeWarning($error));
@@ -480,10 +630,12 @@ namespace Galaxy\Result\Tests {
             self::assertSame($result, $result->clearErrors());
             self::assertTrue($result->isSuccess());
             self::assertSame(0, $result->getCode());
+
         }
 
         public function testAggregateEntryLimitAndFailureAtomicity(): void
         {
+
             $result = new GResult(['maxEntries' => 2]);
             $message = $result->addMessage('message');
             $result->addWarning(1, 'warning');
@@ -492,6 +644,7 @@ namespace Galaxy\Result\Tests {
             $result->addError(1, 'fits');
             self::assertSame(1, $result->getCode());
             self::assertSame(0, $result->getDataRevision());
+
         }
 
         public function testUidCollisionAcrossCollectionsIsAtomic(): void
@@ -513,8 +666,14 @@ namespace Galaxy\Result\Tests {
         }
 
         #[DataProvider('copyCollections')]
-        public function testEachCollectionCopyPreservesOrderIdentityOriginAndIsolation(string $add, string $get, string $copy, bool $clear): void
+        public function testEachCollectionCopyPreservesOrderIdentityOriginAndIsolation(
+            string $add,
+            string $get,
+            string $copy,
+            bool $clear
+        ): void
         {
+
             $source = new GResult(name: 'Source');
             $receiver = new GResult(name: 'Receiver');
             $value = 'original';
@@ -547,10 +706,12 @@ namespace Galaxy\Result\Tests {
             $next = new GResult(name: 'Next');
             $next->{$copy}($receiver);
             self::assertSame('Next->Receiver->Source', $next->getEntry($first)['originPath']);
+
         }
 
         public function testCollectionCopySelfCollisionAndCapacityRejectBothSides(): void
         {
+
             $source = new GResult(name: 'S');
             $source->addMessage('source');
             $receiver = new GResult(['maxStringBytes' => 120], 'Receiver');
@@ -563,15 +724,25 @@ namespace Galaxy\Result\Tests {
             $collisionSource->addError(1, 'source');
             $collisionReceiver = new GResult();
             $collisionReceiver->addMessage('receiver');
-            $this->rejects($collisionReceiver, static fn () => $collisionReceiver->copyErrorsFrom($collisionSource, true), LogicException::class, $collisionSource);
+            $this->rejects(
+                $collisionReceiver,
+                static fn () => $collisionReceiver->copyErrorsFrom(
+                    $collisionSource,
+                    true
+                ),
+                LogicException::class,
+                $collisionSource
+            );
             FreshEntropy::$bytes = null;
             $full = new GResult(['maxEntries' => 1]);
             $full->addWarning(1, 'full');
             $this->rejects($full, static fn () => $full->copyMessagesFrom($source, true), source: $source);
+
         }
 
         public function testFailedSourceCandidateDoesNotPublishTheReceiver(): void
         {
+
             $source = new GResult();
             $source->addMessage('copy');
             $error = $source->addError(1, 'unselected');
@@ -582,11 +753,24 @@ namespace Galaxy\Result\Tests {
             $property->setValue($source, $entries);
             $receiver = new GResult();
             $this->rejects($receiver, static fn () => $receiver->copyMessagesFrom($source, true), source: $source);
+
         }
         public function testConsoleCodeDefaultsSignatureAndErrorShape(): void
         {
+
             $method = new ReflectionMethod(GResult::class, 'addError');
-            self::assertSame(['code', 'text', 'context', 'consoleCode'], array_map(static fn ($parameter) => $parameter->getName(), $method->getParameters()));
+            self::assertSame(
+                [
+                    'code',
+                    'text',
+                    'context',
+                    'consoleCode'
+                ],
+                array_map(
+                    static fn ($parameter) => $parameter->getName(),
+                    $method->getParameters()
+                )
+            );
             self::assertSame('int', (string) $method->getParameters()[3]->getType());
             self::assertSame(1, $method->getParameters()[3]->getDefaultValue());
             self::assertSame('int', (string) (new ReflectionMethod(GResult::class, 'getConsoleCode'))->getReturnType());
@@ -604,8 +788,21 @@ namespace Galaxy\Result\Tests {
             $second = $result->addError(code: 2002, text: 'old named', context: []);
             self::assertSame(1, $result->getEntry($second)['consoleCode']);
             $third = $result->addError(code: 3003, text: 'new named', consoleCode: 255);
-            self::assertSame(['uid' => $third, 'originPath' => 'Source', 'text' => 'new named', 'code' => 3003, 'context' => [], 'consoleCode' => 255], $result->getEntry($third));
+            self::assertSame(
+                [
+                    'uid' => $third,
+                    'originPath' => 'Source',
+                    'text' => 'new named',
+                    'code' => 3003,
+                    'context' => [],
+                    'consoleCode' => 255
+                ],
+                $result->getEntry(
+                    $third
+                )
+            );
             self::assertSame([1001, 1], [$result->getCode(), $result->getConsoleCode()]);
+
         }
 
         public static function invalidConsoleCodes(): iterable
@@ -618,31 +815,62 @@ namespace Galaxy\Result\Tests {
         #[DataProvider('invalidConsoleCodes')]
         public function testConsoleCodeRangeFailuresAreAtomic(int $code): void
         {
+
             $result = new GResult(name: 'R');
             $result->setData('keep', true);
             $result->addMessage('message');
             $result->addWarning(7, 'warning');
             $uid = $result->addError(1001, 'original', ['v' => 'original'], 3);
             $this->rejects($result, static fn () => $result->addError(2002, 'bad', [], $code));
-            $this->rejects($result, static fn () => $result->updateEntry($uid, ['text' => 'candidate', 'code' => 2002, 'context' => ['v' => 'changed'], 'consoleCode' => $code]));
+            $this->rejects(
+                $result,
+                static fn () => $result->updateEntry(
+                    $uid,
+                    [
+                        'text' => 'candidate',
+                        'code' => 2002,
+                        'context' => [
+                            'v' => 'changed'
+                        ],
+                        'consoleCode' => $code
+                    ]
+                )
+            );
             self::assertSame([1001, 3], [$result->getCode(), $result->getConsoleCode()]);
+
         }
 
         public function testConsoleCodeTypesAndStrictCaller(): void
         {
+
             $result = new GResult();
             $uid = $result->addError(1001, 'original', [], 3);
             foreach (['3', 3.0, true, null, [], new \stdClass()] as $value) {
+
                 $this->rejects($result, static fn () => $result->addError(1001, 'strict', [], $value), \TypeError::class);
-                $this->rejects($result, static fn () => $result->updateEntry($uid, ['text' => 'candidate', 'consoleCode' => $value]));
+                $this->rejects(
+                    $result,
+                    static fn () => $result->updateEntry(
+                        $uid,
+                        [
+                            'text' => 'candidate',
+                            'consoleCode' => $value
+                        ]
+                    )
+                );
+
             }
-            $weakCaller = eval('declare(strict_types=0); return static function (\\Galaxy\\Result\\GResult $result): string { return $result->addError(1001, "weak", [], "3"); };');
+            $weakCaller = eval(
+                'declare(strict_types=0); return static function (\\Galaxy\\Result\\GResult $result): string { return $result->addError(1001, "weak", [], "3"); };'
+            );
             $weakUid = $weakCaller($result);
             self::assertSame(3, $result->getEntry($weakUid)['consoleCode']);
+
         }
 
         public function testConsoleCodeUpdatesRemovalAndClearFollowTheFirstError(): void
         {
+
             $result = new GResult();
             $result->setData('keep', ['value' => true]);
             $first = $result->addError(1001, 'first', [], 3);
@@ -651,7 +879,17 @@ namespace Galaxy\Result\Tests {
             self::assertSame([1001, 3], [$result->getCode(), $result->getConsoleCode()]);
             $result->updateEntry($second, ['consoleCode' => 7]);
             self::assertSame([1001, 3], [$result->getCode(), $result->getConsoleCode()]);
-            $result->updateEntry($first, ['code' => 4004, 'consoleCode' => 255, 'text' => 'changed', 'context' => ['ok' => true]]);
+            $result->updateEntry(
+                $first,
+                [
+                    'code' => 4004,
+                    'consoleCode' => 255,
+                    'text' => 'changed',
+                    'context' => [
+                        'ok' => true
+                    ]
+                ]
+            );
             self::assertSame([4004, 255], [$result->getCode(), $result->getConsoleCode()]);
             self::assertSame([$first, $second, $third], array_keys($result->getErrors()));
             $this->rejects($result, static fn () => $result->updateEntry($first, ['consoleCode' => 1, 'code' => 0]));
@@ -668,19 +906,35 @@ namespace Galaxy\Result\Tests {
             self::assertTrue($result->isSuccess());
             self::assertSame(['keep' => ['value' => true]], $result->getAllData());
             self::assertSame(1, $result->getDataRevision());
+
         }
 
         public function testConsoleCodeIsRejectedOnOtherCollections(): void
         {
+
             $result = new GResult();
             foreach ([$result->addMessage('message'), $result->addWarning(1, 'warning')] as $uid) {
-                $this->rejects($result, static fn () => $result->updateEntry($uid, ['text' => 'candidate', 'consoleCode' => 1]));
+
+                $this->rejects(
+                    $result,
+                    static fn () => $result->updateEntry(
+                        $uid,
+                        [
+                            'text' => 'candidate',
+                            'consoleCode' => 1
+                        ]
+                    )
+                );
+
             }
+
         }
 
         public function testConsoleCodeCopyPreservesCodesOrderAndDetachedContext(): void
         {
+
             foreach ([false, true] as $clear) {
+
                 $source = new GResult(name: 'Source');
                 $receiver = new GResult(name: 'Receiver');
                 $value = 'original';
@@ -691,7 +945,24 @@ namespace Galaxy\Result\Tests {
                 self::assertSame($receiver, $receiver->copyErrorsFrom($source, $clear));
                 self::assertSame([$first, $second], array_keys($receiver->getErrors()));
                 self::assertSame([1001, 3], [$receiver->getCode(), $receiver->getConsoleCode()]);
-                self::assertSame([2002, 255], [$receiver->getEntry($second)['code'], $receiver->getEntry($second)['consoleCode']]);
+                self::assertSame(
+                    [
+                        2002,
+                        255
+                    ],
+                    [
+                        $receiver->getEntry(
+                            $second
+                        )[
+                            'code'
+                        ],
+                        $receiver->getEntry(
+                            $second
+                        )[
+                            'consoleCode'
+                        ]
+                    ]
+                );
                 self::assertSame('Receiver->Source', $receiver->getEntry($first)['originPath']);
                 self::assertSame($first, $receiver->getEntry($first)['uid']);
                 $value = 'outside';
@@ -707,18 +978,32 @@ namespace Galaxy\Result\Tests {
                 }
                 self::assertSame([1, 1], [$source->getDataRevision(), $receiver->getDataRevision()]);
                 self::assertSame([['keep' => 1], ['keep' => 2]], [$source->getAllData(), $receiver->getAllData()]);
+
             }
+
         }
 
         public function testConsoleCodeConsumesNodeAndStringBudgetsAtomically(): void
         {
+
             $nodes = new GResult(['maxValueNodes' => 10], 'S');
             $this->rejects($nodes, static fn () => $nodes->addError(1001, '', [], 3));
             $nodes->addWarning(1, '');
             $exactNodes = new GResult(['maxValueNodes' => 11], 'S');
             $exactNodes->replaceData(array_fill(0, 10, null));
             $uid = $exactNodes->addError(1001, '', [], 3);
-            $this->rejects($exactNodes, static fn () => $exactNodes->updateEntry($uid, ['consoleCode' => 255, 'context' => [null]]));
+            $this->rejects(
+                $exactNodes,
+                static fn () => $exactNodes->updateEntry(
+                    $uid,
+                    [
+                        'consoleCode' => 255,
+                        'context' => [
+                            null
+                        ]
+                    ]
+                )
+            );
             self::assertSame(1, $exactNodes->getDataRevision());
             $bytes = new GResult(['maxStringBytes' => 125], 'S');
             $this->rejects($bytes, static fn () => $bytes->addError(1001, '', [], 3));
@@ -727,7 +1012,9 @@ namespace Galaxy\Result\Tests {
             $uid = $exactBytes->addError(1001, '', [], 3);
             $this->rejects($exactBytes, static fn () => $exactBytes->updateEntry($uid, ['consoleCode' => 255, 'text' => 'x']));
             foreach ([false, true] as $clear) {
+
                 foreach ([['maxValueNodes' => 10], ['maxStringBytes' => 128], ['maxEntries' => 1]] as $limits) {
+
                     $source = new GResult(name: 'S');
                     $source->addError(1001, '', [], 3);
                     $receiver = new GResult($limits, 'R');
@@ -735,13 +1022,18 @@ namespace Galaxy\Result\Tests {
                         $receiver->addMessage('full');
                     }
                     $this->rejects($receiver, static fn () => $receiver->copyErrorsFrom($source, $clear), source: $source);
+
                 }
                 $source = new GResult(name: 'S');
                 $source->addError(1001, '', [], 3);
                 $receiver = new GResult(['maxValueNodes' => 11, 'maxStringBytes' => 129], 'R');
                 $receiver->copyErrorsFrom($source, $clear);
                 self::assertSame(3, $receiver->getConsoleCode());
+
             }
+
         }
+
     }
+
 }

@@ -10,7 +10,7 @@ The full contract is defined in [ADR-001](docs/adr/ADR-001-GalaxyResult.md).
 
 ## Installation — 0.2.0
 
-This README describes the approved `0.2.0` API, including `consoleCode` and `getConsoleCode()`. Version `0.2.0` is not yet published. The command below becomes available after the `v0.2.0` tag is published and Packagist indexes the version. From your application directory with PHP 8.4+:
+Version **0.2.0** is available from [Packagist](https://packagist.org/packages/denetorus/galaxy-result), including `consoleCode` and `getConsoleCode()`. From your application directory with PHP 8.4+:
 
 ```text
 composer require denetorus/galaxy-result:0.2.0
@@ -18,15 +18,7 @@ composer require denetorus/galaxy-result:0.2.0
 
 `composer.lock` records the selected revision. Load `vendor/autoload.php` in your application.
 
-## Published 0.1.0
-
-Version `0.1.0` is currently available through Packagist. It has no `consoleCode` parameter, error field or `getConsoleCode()` method. To install it from your application directory:
-
-```text
-composer require denetorus/galaxy-result:0.1.0
-```
-
-The `0.1.0` constraint selects the published version, and `composer.lock` records the selected revision. Load `vendor/autoload.php` in your application.
+## Getting started
 
 Save the following PHP file beside the `vendor` directory and run it:
 
@@ -62,7 +54,7 @@ Warning and error codes must be positive integers. A code `<= 0` causes `Invalid
 
 ## consoleCode API — 0.2.0
 
-The following API is implemented for the approved `0.2.0` version. Its installation depends on the publication and indexing described above.
+Version `0.2.0` provides the following console-code API:
 
 ```text
 addError(int $code, string $text, array $context = [], int $consoleCode = 1): string
@@ -77,7 +69,7 @@ Adding an out-of-range console code throws `InvalidArgumentException` before mut
 
 `copyErrorsFrom()` preserves both codes and UIDs and prefixes `originPath` with the receiver's name. The receiver and any `clearSource` transition are fully prepared and checked against limits before either side is published. The new field consumes a value node and its key consumes string bytes in the shared entry budget, so entries near the previous limits may exceed it. Data and its revision have their independent rules.
 
-The calling CLI adapter explicitly supplies the console status it owns. GRouter integration remains a separate stage. After installing `0.2.0` when it becomes available, save this example under `examples/` in your application directory and run it. It prints `1001`, `3` and `false`, then verifies the copied codes, UID and `Receiver->Source` origin.
+The calling CLI adapter explicitly supplies the console status it owns. After installing `0.2.0`, save this example under `examples/` in your application directory and run it. It prints `1001`, `3` and `false`, then verifies the copied codes, UID and `Receiver->Source` origin.
 
 ```php
 <?php

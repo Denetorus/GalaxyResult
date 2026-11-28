@@ -12,6 +12,7 @@ use ReflectionReference;
 
 final class GResult
 {
+
     private const array BASE_LIMITS = [
         'maxDepth' => 32,
         'maxValueNodes' => 100000,
@@ -28,6 +29,7 @@ final class GResult
 
     public function __construct(array $limits = [], ?string $name = null)
     {
+
         if ($this->initialized) {
             throw new LogicException('A result cannot be initialized twice.');
         }
@@ -46,6 +48,7 @@ final class GResult
         }
         $this->name = $name;
         $this->limits = $settings;
+
     }
 
     public function getName(): string
@@ -110,6 +113,7 @@ final class GResult
 
     public function replaceData(#[\SensitiveParameter] array $data): self
     {
+
         $budget = $this->newBudget();
         $replacement = $this->copyValue($data, 0, $budget);
         $revision = $this->revisionAfter($replacement);
@@ -117,10 +121,12 @@ final class GResult
         $this->revision = $revision;
 
         return $this;
+
     }
 
     public function removeData(string $key): bool
     {
+
         if (!$this->hasData($key)) {
             return false;
         }
@@ -129,6 +135,7 @@ final class GResult
         $this->replaceData($replacement);
 
         return true;
+
     }
 
     public function clearData(): self
@@ -138,6 +145,7 @@ final class GResult
 
     public function copyDataFrom(self $source, bool $clearSource = false): self
     {
+
         if ($source === $this) {
             throw new LogicException('A result cannot copy data from itself.');
         }
@@ -157,6 +165,7 @@ final class GResult
         $source->revision = $sourceRevision;
 
         return $this;
+
     }
 
     public function addMessage(#[\SensitiveParameter] string $text, #[\SensitiveParameter] array $context = []): string
@@ -164,12 +173,29 @@ final class GResult
         return $this->appendEntry('messages', null, $text, $context);
     }
 
-    public function addWarning(int $code, #[\SensitiveParameter] string $text, #[\SensitiveParameter] array $context = []): string
+    public function addWarning(
+        int $code,
+        #[
+            \SensitiveParameter
+        ] string $text,
+        #[
+            \SensitiveParameter
+        ] array $context = []
+    ): string
     {
         return $this->appendEntry('warnings', $code, $text, $context);
     }
 
-    public function addError(int $code, #[\SensitiveParameter] string $text, #[\SensitiveParameter] array $context = [], int $consoleCode = 1): string
+    public function addError(
+        int $code,
+        #[
+            \SensitiveParameter
+        ] string $text,
+        #[
+            \SensitiveParameter
+        ] array $context = [],
+        int $consoleCode = 1
+    ): string
     {
         return $this->appendEntry('errors', $code, $text, $context, $consoleCode);
     }
@@ -196,9 +222,11 @@ final class GResult
 
     public function updateEntry(string $uid, #[\SensitiveParameter] array $changes): self
     {
+
         $collection = $this->locateEntry($uid);
         $entry = $this->entries[$collection][$uid];
         foreach ($changes as $field => $value) {
+
             $valid = match ($field) {
                 'text' => is_string($value),
                 'context' => is_array($value),
@@ -210,12 +238,14 @@ final class GResult
                 throw new InvalidArgumentException('The entry update contains an unsupported field or value.');
             }
             $entry[$field] = $value;
+
         }
         $replacement = $this->entries;
         $replacement[$collection][$uid] = $entry;
         $this->entries = $this->entriesSnapshot($replacement);
 
         return $this;
+
     }
 
     public function removeMessage(string $uid): bool
@@ -276,6 +306,7 @@ final class GResult
         #[\SensitiveParameter] array $context,
         ?int $consoleCode = null,
     ): string {
+
         if ($code !== null && $code < 1) {
             throw new InvalidArgumentException('Warning and error codes must be positive integers.');
         }
@@ -302,10 +333,12 @@ final class GResult
         $this->entries = $this->entriesSnapshot($replacement);
 
         return $uid;
+
     }
 
     private function locateEntry(string $uid): string
     {
+
         foreach ($this->entries as $collection => $records) {
             if (isset($records[$uid])) {
                 return $collection;
@@ -313,6 +346,7 @@ final class GResult
         }
 
         throw new OutOfBoundsException('The requested entry UID does not exist.');
+
     }
 
     private function removeFrom(string $collection, string $uid): bool
@@ -327,11 +361,13 @@ final class GResult
 
     private function copyCollection(self $source, string $collection, bool $clearSource): self
     {
+
         if ($source === $this) {
             throw new LogicException('A result cannot copy entries from itself.');
         }
         $replacement = $this->entries;
         foreach ($source->entries[$collection] as $uid => $entry) {
+
             foreach ($this->entries as $records) {
                 if (isset($records[$uid])) {
                     throw new LogicException('An incoming UID already exists in the receiving result.');
@@ -339,6 +375,7 @@ final class GResult
             }
             $entry['originPath'] = $this->name . '->' . $entry['originPath'];
             $replacement[$collection][$uid] = $entry;
+
         }
         $receiverEntries = $this->entriesSnapshot($replacement);
         $sourceEntries = $source->entries;
@@ -351,6 +388,7 @@ final class GResult
         $source->entries = $sourceEntries;
 
         return $this;
+
     }
 
     private function newBudget(): array
@@ -378,13 +416,16 @@ final class GResult
 
     private function copyValue(#[\SensitiveParameter] mixed $value, int $depth, array &$budget): mixed
     {
+
         if ($depth > $this->limits['maxDepth']) {
             throw new InvalidArgumentException('The value depth limit was exceeded.');
         }
         $this->consumeNode($budget);
         if (is_array($value)) {
+
             $copy = [];
             foreach ($value as $key => $element) {
+
                 if (is_string($key)) {
                     $this->consumeString($key, $budget);
                 }
@@ -399,9 +440,11 @@ final class GResult
                 if ($reference !== null) {
                     unset($budget['references'][$reference]);
                 }
+
             }
 
             return $copy;
+
         }
         if (is_string($value)) {
             $this->consumeString($value, $budget);
@@ -413,10 +456,12 @@ final class GResult
         }
 
         throw new InvalidArgumentException('Only arrays and finite plain scalar values are supported.');
+
     }
 
     private function entriesSnapshot(#[\SensitiveParameter] array $entries): array
     {
+
         $count = 0;
         foreach ($entries as $records) {
             $count += count($records);
@@ -428,10 +473,12 @@ final class GResult
         $this->consumeNode($budget);
         $snapshot = [];
         foreach ($entries as $collection => $records) {
+
             $this->consumeString($collection, $budget);
             $this->consumeNode($budget);
             $snapshot[$collection] = [];
             foreach ($records as $uid => $entry) {
+
                 $this->consumeString($uid, $budget);
                 $this->consumeNode($budget);
                 $snapshot[$collection][$uid] = [];
@@ -439,14 +486,18 @@ final class GResult
                     $this->consumeString($field, $budget);
                     $snapshot[$collection][$uid][$field] = $this->copyValue($value, 0, $budget);
                 }
+
             }
+
         }
 
         return $snapshot;
+
     }
 
     private function revisionAfter(#[\SensitiveParameter] array $replacement): int
     {
+
         if (self::equalValues($this->data, $replacement)) {
             return $this->revision;
         }
@@ -455,16 +506,19 @@ final class GResult
         }
 
         return $this->revision + 1;
+
     }
 
     private static function equalValues(
         #[\SensitiveParameter] mixed $left,
         #[\SensitiveParameter] mixed $right,
     ): bool {
+
         if (gettype($left) !== gettype($right)) {
             return false;
         }
         if (is_array($left)) {
+
             if (array_keys($left) !== array_keys($right)) {
                 return false;
             }
@@ -475,12 +529,14 @@ final class GResult
             }
 
             return true;
+
         }
         if (is_float($left)) {
             return pack('E', $left) === pack('E', $right);
         }
 
         return $left === $right;
+
     }
 
     private function __clone(): void
@@ -496,4 +552,5 @@ final class GResult
     {
         throw new LogicException('Native unserialization of a result is not supported.');
     }
+
 }
