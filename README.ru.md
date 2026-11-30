@@ -20,6 +20,8 @@ composer require denetorus/galaxy-result:0.2.0
 
 ## Начало работы
 
+> Примеры ниже описывают ещё не выпущенный API. Для версии 0.2.0 используйте [руководство тега](https://github.com/Denetorus/GalaxyResult/blob/v0.2.0/README.ru.md). Для запуска примеров установите зависимости рабочей копии через Composer.
+
 Сохраните следующий PHP-файл рядом с каталогом `vendor` и запустите его:
 
 ```php
@@ -34,16 +36,16 @@ $source->setData('processed', 2);
 if ($source->getData('processed') !== 2) {
     throw new RuntimeException('Unexpected data');
 }
-echo $source->getCode(), PHP_EOL; // 0
+echo $source->getBusinessCode(), PHP_EOL; // 0
 
 $uid = $source->addError(2, 'Import interrupted');
 $receiver = new GResult(name: 'Receiver');
-$receiver->copyErrorsFrom($source);
+$receiver->copyErrors($source);
 $entry = $receiver->getEntry($uid);
 if ($entry['uid'] !== $uid || $entry['originPath'] !== 'Receiver->Source') {
     throw new RuntimeException('Unexpected copied entry');
 }
-echo $receiver->getCode(), PHP_EOL; // 2
+echo $receiver->getBusinessCode(), PHP_EOL; // 2
 ```
 
 `hasData()` различает отсутствующий ключ и существующий `null`. Для существующего `null` метод `getData()` возвращает `null`. Чтение отсутствующего ключа или UID выбрасывает `OutOfBoundsException`.
@@ -52,9 +54,9 @@ echo $receiver->getCode(), PHP_EOL; // 2
 
 Коды предупреждений и ошибок должны быть положительными целыми числами. Код `<= 0` вызывает `InvalidArgumentException`. Самокопирование и коллизия UID при копировании вызывают `LogicException`. Копирование сохраняет UID и добавляет имя получателя к `originPath`.
 
-## API consoleCode — 0.2.0
+## Бизнес-код и консольный код
 
-Версия `0.2.0` предоставляет следующий API консольного кода:
+Рабочий API использует следующие методы:
 
 ```text
 addError(int $code, string $text, array $context = [], int $consoleCode = 1): string
@@ -63,13 +65,13 @@ getConsoleCode(): int
 
 Последний необязательный параметр сохраняет прежние позиционные и именованные вызовы `addError`. Только снимки ошибок получают шестое поле в порядке `uid`, `originPath`, `text`, `code`, `context`, `consoleCode`. Сообщения и предупреждения сохраняют пять полей.
 
-`consoleCode` — целое число от 1 до 255, default 1. `getCode()` возвращает бизнес-код первой текущей ошибки, а `getConsoleCode()` — консольный код той же ошибки. При пустых errors оба возвращают 0. `isSuccess()` зависит от коллекции errors. Удаление и очистка ошибок согласованно меняют оба агрегата. Изменение только `consoleCode` сохраняет бизнес-код, коллекцию записи, UID, порядок, originPath и `dataRevision`.
+`consoleCode` — целое число от 1 до 255, default 1. `getBusinessCode()` возвращает бизнес-код первой текущей ошибки, а `getConsoleCode()` — консольный код той же ошибки. При пустых errors оба возвращают 0. `isSuccess()` зависит от коллекции errors. Удаление и очистка ошибок согласованно меняют оба агрегата. Изменение только `consoleCode` сохраняет бизнес-код, коллекцию записи, UID, порядок, originPath и `dataRevision`.
 
 Добавление консольного кода вне диапазона выбрасывает `InvalidArgumentException` до мутации. Нативный параметр `int` следует правилам strictness вызывающего PHP-кода. `updateEntry()` принимает `consoleCode` только для errors и требует настоящий `int` в диапазоне без преобразования. Неверные значения и составные правки выбрасывают `InvalidArgumentException` атомарно с сохранением полного прежнего состояния.
 
-`copyErrorsFrom()` сохраняет оба кода и UID и добавляет к `originPath` имя получателя. Получатель и переход при `clearSource` полностью подготавливаются и проверяются по лимитам до публикации любой стороны. Новое поле расходует узел значения, а его ключ расходует строковые байты общего бюджета записей, поэтому записи возле прежних границ могут превысить лимит. Данные и их ревизия сохраняют независимые правила.
+`copyErrors()` сохраняет оба кода и UID и добавляет к `originPath` имя получателя. Копирование сохраняет источник. Перенос очищает соответствующую коллекцию после проверки обеих сторон. Новое поле расходует узел значения, а его ключ расходует строковые байты общего бюджета записей, поэтому записи возле прежних границ могут превысить лимит. Данные и их ревизия сохраняют независимые правила.
 
-Вызывающий CLI-адаптер явно задаёт принадлежащий ему консольный статус. После установки `0.2.0` сохраните этот пример в `examples/` внутри каталога приложения и запустите. Он выводит `1001`, `3` и `false`, затем проверяет скопированные коды, UID и происхождение `Receiver->Source`.
+Вызывающий CLI-адаптер явно задаёт принадлежащий ему консольный статус. Для проверки рабочей копии сохраните этот пример в `examples/` внутри каталога приложения и запустите. Он выводит `1001`, `3` и `false`, затем проверяет скопированные коды, UID и происхождение `Receiver->Source`.
 
 ```php
 <?php
@@ -82,17 +84,17 @@ use Galaxy\Result\GResult;
 
 $source = new GResult(name: 'Source');
 $uid = $source->addError(code: 1001, text: 'Command failed.', consoleCode: 3);
-if ($source->getCode() !== 1001 || $source->getConsoleCode() !== 3 || $source->isSuccess() !== false) {
+if ($source->getBusinessCode() !== 1001 || $source->getConsoleCode() !== 3 || $source->isSuccess() !== false) {
     throw new RuntimeException('Unexpected source codes');
 }
-echo $source->getCode(), PHP_EOL;
+echo $source->getBusinessCode(), PHP_EOL;
 echo $source->getConsoleCode(), PHP_EOL;
 echo json_encode($source->isSuccess(), JSON_THROW_ON_ERROR), PHP_EOL;
 
 $receiver = new GResult(name: 'Receiver');
-$receiver->copyErrorsFrom($source);
+$receiver->copyErrors($source);
 $entry = $receiver->getEntry($uid);
-if ($receiver->getCode() !== 1001 || $receiver->getConsoleCode() !== 3 || $receiver->isSuccess() !== false
+if ($receiver->getBusinessCode() !== 1001 || $receiver->getConsoleCode() !== 3 || $receiver->isSuccess() !== false
     || $entry['uid'] !== $uid || $entry['originPath'] !== 'Receiver->Source') {
     throw new RuntimeException('Unexpected copied error');
 }
@@ -109,3 +111,5 @@ php vendor/bin/phpunit --configuration phpunit.xml
 ## Лицензирование
 
 Библиотека распространяется по лицензии MIT. См. [LICENSE](LICENSE).
+
+Методы `copyData()`, `copyMessages()`, `copyWarnings()` и `copyErrors()` сохраняют источник. Соответствующие методы `moveData()`, `moveMessages()`, `moveWarnings()` и `moveErrors()` очищают только перенесённые данные или коллекцию после успеха. Поле записи `uid` сохраняется.

@@ -15,7 +15,7 @@ GalaxyResult — самостоятельная библиотека PHP 8.4+ д
     __construct(array $limits = [], ?string $name = null)
     getName(): string
     isSuccess(): bool
-    getCode(): int
+    getBusinessCode(): int
     getConsoleCode(): int
     hasData(string $key): bool
     getData(string $key): mixed
@@ -25,7 +25,8 @@ GalaxyResult — самостоятельная библиотека PHP 8.4+ д
     replaceData(array $data): self
     removeData(string $key): bool
     clearData(): self
-    copyDataFrom(self $source, bool $clearSource = false): self
+    copyData(self $source): self
+    moveData(self $source): self
     addMessage(string $text, array $context = []): string
     addWarning(int $code, string $text, array $context = []): string
     addError(int $code, string $text, array $context = [], int $consoleCode = 1): string
@@ -40,15 +41,18 @@ GalaxyResult — самостоятельная библиотека PHP 8.4+ д
     clearMessages(): self
     clearWarnings(): self
     clearErrors(): self
-    copyMessagesFrom(self $source, bool $clearSource = false): self
-    copyWarningsFrom(self $source, bool $clearSource = false): self
-    copyErrorsFrom(self $source, bool $clearSource = false): self
+    copyMessages(self $source): self
+    moveMessages(self $source): self
+    copyWarnings(self $source): self
+    moveWarnings(self $source): self
+    copyErrors(self $source): self
+    moveErrors(self $source): self
 
 Имя неизменяемо. Явное имя сохраняется дословно. При null используется класс ближайшего внешнего вызывающего кадра, полученного без аргументов и объектов, либо GResult. Повторная инициализация, нативное клонирование и сериализация закрыты.
 
 ## Данные и лимиты
 
-Допустимы null, bool, int, конечный float, string и массивы этих значений. Типы, ключи и порядок сохраняются. Ссылки изолируются на входе и при выдаче снимков. Циклы и недопустимые значения отклоняются атомарно. hasData различает отсутствующий ключ и явный null. Для отсутствующего ключа getData выбрасывает OutOfBoundsException. dataRevision начинается с нуля и меняется только при фактическом изменении данных, включая порядок массива и знак нуля. Записи не меняют эту ревизию. copyDataFrom объединяет верхний уровень, значения источника заменяют одноимённые значения получателя. Целочисленные ключи не перенумеровываются. Подготовка получателя, очистки источника и обеих ревизий предшествует публикации. Самокопирование отклоняется.
+Допустимы null, bool, int, конечный float, string и массивы этих значений. Типы, ключи и порядок сохраняются. Ссылки изолируются на входе и при выдаче снимков. Циклы и недопустимые значения отклоняются атомарно. hasData различает отсутствующий ключ и явный null. Для отсутствующего ключа getData выбрасывает OutOfBoundsException. dataRevision начинается с нуля и меняется только при фактическом изменении данных, включая порядок массива и знак нуля. Записи не меняют эту ревизию. copyData и moveData объединяют верхний уровень, значения источника заменяют одноимённые значения получателя. Целочисленные ключи не перенумеровываются. Подготовка получателя, очистки источника и обеих ревизий предшествует публикации. copyData сохраняет источник, а moveData очищает его данные после успеха. Операции с самим собой отклоняются.
 
 Лимиты принимают известные положительные int. Defaults: maxDepth=32, maxValueNodes=100000, maxStringBytes=16777216, maxEntries=4096. Снимок данных имеет отдельный бюджет от суммарного снимка трёх коллекций. maxEntries применяется суммарно к записям. Глубина начинается с нуля для данных и каждого context. Бюджеты учитывают логические узлы, строковые ключи и значения, включая развёрнутые ссылки и поля записи. Проверка полного кандидата предшествует мутации.
 
@@ -60,7 +64,7 @@ Message имеет code=null. Для добавления warning/error и см�
 
 ## Явное копирование записей
 
-Copy дописывает выбранную коллекцию в порядке источника, сохраняет UID и отделяет значения. Каждый originPath получает префикс имени получателя и '->'. Самокопирование, коллизия UID в любой коллекции получателя и отказ валидации или лимитов отклоняют операцию целиком. При clearSource=true удаление выбранной коллекции источника публикуется после успешной подготовки обеих сторон. При false источник сохраняется.
+Copy дописывает выбранную коллекцию в порядке источника, сохраняет UID и отделяет значения. Каждый originPath получает префикс имени получателя и '->'. Самокопирование, коллизия UID в любой коллекции получателя и отказ валидации или лимитов отклоняют операцию целиком. Методы copy сохраняют источник. Методы move очищают выбранную коллекцию источника после успешной проверки обеих сторон.
 
 ## Принятая поправка consoleCode и граница публикации
 
@@ -73,11 +77,11 @@ getConsoleCode(): int
 
 Последний необязательный параметр сохраняет прежние позиционные и именованные вызовы `addError`. Только снимки ошибок получают шестое поле в порядке `uid`, `originPath`, `text`, `code`, `context`, `consoleCode`. Сообщения и предупреждения сохраняют пять полей.
 
-`consoleCode` — целое число от 1 до 255, default 1. `getCode()` возвращает бизнес-код первой текущей ошибки, а `getConsoleCode()` — консольный код той же ошибки. При пустых errors оба возвращают 0. `isSuccess()` зависит от коллекции errors. Удаление и очистка ошибок согласованно меняют оба агрегата. Изменение только `consoleCode` сохраняет бизнес-код, коллекцию записи, UID, порядок, originPath и `dataRevision`.
+`consoleCode` — целое число от 1 до 255, default 1. `getBusinessCode()` возвращает бизнес-код первой текущей ошибки, а `getConsoleCode()` — консольный код той же ошибки. При пустых errors оба возвращают 0. `isSuccess()` зависит от коллекции errors. Удаление и очистка ошибок согласованно меняют оба агрегата. Изменение только `consoleCode` сохраняет бизнес-код, коллекцию записи, UID, порядок, originPath и `dataRevision`.
 
 Добавление консольного кода вне диапазона выбрасывает `InvalidArgumentException` до мутации. Нативный параметр `int` следует правилам strictness вызывающего PHP-кода. `updateEntry()` принимает `consoleCode` только для errors и требует настоящий `int` в диапазоне без преобразования. Неверные значения и составные правки выбрасывают `InvalidArgumentException` атомарно с сохранением полного прежнего состояния.
 
-`copyErrorsFrom()` сохраняет оба кода и UID и добавляет к `originPath` имя получателя. Получатель и переход при `clearSource` полностью подготавливаются и проверяются по лимитам до публикации любой стороны. Новое поле расходует узел значения, а его ключ расходует строковые байты общего бюджета записей, поэтому записи возле прежних границ могут превысить лимит. Данные и их ревизия сохраняют независимые правила.
+`copyErrors()` сохраняет оба кода и UID и добавляет к `originPath` имя получателя. Копирование сохраняет источник. Перенос очищает соответствующую коллекцию после проверки обеих сторон. Новое поле расходует узел значения, а его ключ расходует строковые байты общего бюджета записей, поэтому записи возле прежних границ могут превысить лимит. Данные и их ревизия сохраняют независимые правила.
 
 Вызывающий CLI-адаптер явно задаёт принадлежащий ему консольный статус. Интеграция GRouter остаётся отдельным этапом. Для текущей локальной реализации после установки её dev-зависимостей сохраните этот пример в `docs-verification/` внутри checkout и запустите. Он выводит `1001`, `3` и `false`, затем проверяет скопированные коды, UID и происхождение `Receiver->Source`.
 
@@ -92,17 +96,17 @@ use Galaxy\Result\GResult;
 
 $source = new GResult(name: 'Source');
 $uid = $source->addError(code: 1001, text: 'Command failed.', consoleCode: 3);
-if ($source->getCode() !== 1001 || $source->getConsoleCode() !== 3 || $source->isSuccess() !== false) {
+if ($source->getBusinessCode() !== 1001 || $source->getConsoleCode() !== 3 || $source->isSuccess() !== false) {
     throw new RuntimeException('Unexpected source codes');
 }
-echo $source->getCode(), PHP_EOL;
+echo $source->getBusinessCode(), PHP_EOL;
 echo $source->getConsoleCode(), PHP_EOL;
 echo json_encode($source->isSuccess(), JSON_THROW_ON_ERROR), PHP_EOL;
 
 $receiver = new GResult(name: 'Receiver');
-$receiver->copyErrorsFrom($source);
+$receiver->copyErrors($source);
 $entry = $receiver->getEntry($uid);
-if ($receiver->getCode() !== 1001 || $receiver->getConsoleCode() !== 3 || $receiver->isSuccess() !== false
+if ($receiver->getBusinessCode() !== 1001 || $receiver->getConsoleCode() !== 3 || $receiver->isSuccess() !== false
     || $entry['uid'] !== $uid || $entry['originPath'] !== 'Receiver->Source') {
     throw new RuntimeException('Unexpected copied error');
 }

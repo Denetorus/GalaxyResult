@@ -103,14 +103,14 @@ jobs:
           }
           $source = new GResult(name: 'Source');
           $source->setData('processed', 2);
-          if ($source->getData('processed') !== 2 || $source->getCode() !== 0) {
+          if ($source->getData('processed') !== 2 || $source->getBusinessCode() !== 0) {
               throw new RuntimeException('Unexpected source data');
           }
           $uid = $source->addError(2, 'Import interrupted');
           $receiver = new GResult(name: 'Receiver');
-          $receiver->copyErrorsFrom($source);
+          $receiver->copyErrors($source);
           $entry = $receiver->getEntry($uid);
-          if ($receiver->getCode() !== 2 || $entry['uid'] !== $uid || $entry['originPath'] !== 'Receiver->Source') {
+          if ($receiver->getBusinessCode() !== 2 || $entry['uid'] !== $uid || $entry['originPath'] !== 'Receiver->Source') {
               throw new RuntimeException('Unexpected copied error');
           }
           echo "Consumer smoke passed\n";

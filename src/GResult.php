@@ -41,11 +41,13 @@ final class GResult
             }
             $settings[$key] = $limit;
         }
+
         if ($name === null) {
             $frames = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2);
             $name = $frames[1]['class'] ?? 'GResult';
             unset($frames);
         }
+
         $this->name = $name;
         $this->limits = $settings;
 
@@ -61,7 +63,7 @@ final class GResult
         return $this->entries['errors'] === [];
     }
 
-    public function getCode(): int
+    public function getBusinessCode(): int
     {
         foreach ($this->entries['errors'] as $entry) {
             return $entry['code'];
@@ -130,6 +132,7 @@ final class GResult
         if (!$this->hasData($key)) {
             return false;
         }
+
         $replacement = $this->data;
         unset($replacement[$key]);
         $this->replaceData($replacement);
@@ -143,16 +146,28 @@ final class GResult
         return $this->replaceData([]);
     }
 
-    public function copyDataFrom(self $source, bool $clearSource = false): self
+    public function copyData(self $source): self
+    {
+        return $this->transferData($source, false);
+    }
+
+    public function moveData(self $source): self
+    {
+        return $this->transferData($source, true);
+    }
+
+    private function transferData(self $source, bool $clearSource): self
     {
 
         if ($source === $this) {
             throw new LogicException('A result cannot copy data from itself.');
         }
+
         $replacement = $this->data;
         foreach ($source->data as $key => $value) {
             $replacement[$key] = $value;
         }
+
         $budget = $this->newBudget();
         $replacement = $this->copyValue($replacement, 0, $budget);
         $sourceData = $clearSource ? [] : $source->data;
@@ -237,9 +252,11 @@ final class GResult
             if (!$valid) {
                 throw new InvalidArgumentException('The entry update contains an unsupported field or value.');
             }
+
             $entry[$field] = $value;
 
         }
+
         $replacement = $this->entries;
         $replacement[$collection][$uid] = $entry;
         $this->entries = $this->entriesSnapshot($replacement);
@@ -284,19 +301,34 @@ final class GResult
         return $this;
     }
 
-    public function copyMessagesFrom(self $source, bool $clearSource = false): self
+    public function copyMessages(self $source): self
     {
-        return $this->copyCollection($source, 'messages', $clearSource);
+        return $this->transferCollection($source, 'messages', false);
     }
 
-    public function copyWarningsFrom(self $source, bool $clearSource = false): self
+    public function moveMessages(self $source): self
     {
-        return $this->copyCollection($source, 'warnings', $clearSource);
+        return $this->transferCollection($source, 'messages', true);
     }
 
-    public function copyErrorsFrom(self $source, bool $clearSource = false): self
+    public function copyWarnings(self $source): self
     {
-        return $this->copyCollection($source, 'errors', $clearSource);
+        return $this->transferCollection($source, 'warnings', false);
+    }
+
+    public function moveWarnings(self $source): self
+    {
+        return $this->transferCollection($source, 'warnings', true);
+    }
+
+    public function copyErrors(self $source): self
+    {
+        return $this->transferCollection($source, 'errors', false);
+    }
+
+    public function moveErrors(self $source): self
+    {
+        return $this->transferCollection($source, 'errors', true);
     }
 
     private function appendEntry(
@@ -310,15 +342,18 @@ final class GResult
         if ($code !== null && $code < 1) {
             throw new InvalidArgumentException('Warning and error codes must be positive integers.');
         }
+
         if ($consoleCode !== null && ($consoleCode < 1 || $consoleCode > 255)) {
             throw new InvalidArgumentException('Console codes must be integers from 1 to 255.');
         }
+
         $uid = bin2hex(random_bytes(16));
         foreach ($this->entries as $records) {
             if (isset($records[$uid])) {
                 throw new LogicException('The generated UID already exists.');
             }
         }
+
         $replacement = $this->entries;
         $replacement[$collection][$uid] = [
             'uid' => $uid,
@@ -330,6 +365,7 @@ final class GResult
         if ($consoleCode !== null) {
             $replacement[$collection][$uid]['consoleCode'] = $consoleCode;
         }
+
         $this->entries = $this->entriesSnapshot($replacement);
 
         return $uid;
@@ -359,12 +395,13 @@ final class GResult
         return true;
     }
 
-    private function copyCollection(self $source, string $collection, bool $clearSource): self
+    private function transferCollection(self $source, string $collection, bool $clearSource): self
     {
 
         if ($source === $this) {
             throw new LogicException('A result cannot copy entries from itself.');
         }
+
         $replacement = $this->entries;
         foreach ($source->entries[$collection] as $uid => $entry) {
 
@@ -373,10 +410,12 @@ final class GResult
                     throw new LogicException('An incoming UID already exists in the receiving result.');
                 }
             }
+
             $entry['originPath'] = $this->name . '->' . $entry['originPath'];
             $replacement[$collection][$uid] = $entry;
 
         }
+
         $receiverEntries = $this->entriesSnapshot($replacement);
         $sourceEntries = $source->entries;
         if ($clearSource) {
@@ -429,6 +468,7 @@ final class GResult
                 if (is_string($key)) {
                     $this->consumeString($key, $budget);
                 }
+
                 $reference = ReflectionReference::fromArrayElement($value, $key)?->getId();
                 if ($reference !== null) {
                     if (isset($budget['references'][$reference])) {
@@ -436,6 +476,7 @@ final class GResult
                     }
                     $budget['references'][$reference] = true;
                 }
+
                 $copy[$key] = $this->copyValue($element, $depth + 1, $budget);
                 if ($reference !== null) {
                     unset($budget['references'][$reference]);
@@ -469,6 +510,7 @@ final class GResult
         if ($count > $this->limits['maxEntries']) {
             throw new InvalidArgumentException('The aggregate entry limit was exceeded.');
         }
+
         $budget = $this->newBudget();
         $this->consumeNode($budget);
         $snapshot = [];
