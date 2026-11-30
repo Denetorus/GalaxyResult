@@ -8,19 +8,17 @@ A standalone PHP 8.4+ library for accumulating an operation result. The `denetor
 
 The full contract is defined in [ADR-001](docs/adr/ADR-001-GalaxyResult.md).
 
-## Installation — 0.2.0
+## Installation — 0.3.0
 
-Version **0.2.0** is available from [Packagist](https://packagist.org/packages/denetorus/galaxy-result), including `consoleCode` and `getConsoleCode()`. From your application directory with PHP 8.4+:
+Version **0.3.0** is available from [Packagist](https://packagist.org/packages/denetorus/galaxy-result), including `consoleCode` and `getConsoleCode()`. From your application directory with PHP 8.4+:
 
 ```text
-composer require denetorus/galaxy-result:0.2.0
+composer require denetorus/galaxy-result:0.3.0
 ```
 
 `composer.lock` records the selected revision. Load `vendor/autoload.php` in your application.
 
 ## Getting started
-
-> The examples below use the unreleased API. For version 0.2.0, see the [tagged guide](https://github.com/Denetorus/GalaxyResult/blob/v0.2.0/README.md). Install the checkout with Composer to run the development examples.
 
 Save the following PHP file beside the `vendor` directory and run it:
 
@@ -56,7 +54,7 @@ Warning and error codes must be positive integers. A code `<= 0` causes `Invalid
 
 ## Business and console codes
 
-The development API provides the following methods:
+The package provides the following methods:
 
 ```text
 addError(int $code, string $text, array $context = [], int $consoleCode = 1): string
@@ -71,7 +69,7 @@ Adding an out-of-range console code throws `InvalidArgumentException` before mut
 
 `copyErrors()` preserves both codes and UIDs and prefixes `originPath` with the receiver's name. Copying preserves the source. Moving clears the selected collection after both results pass validation. The new field consumes a value node and its key consumes string bytes in the shared entry budget, so entries near the previous limits may exceed it. Data and its revision have their independent rules.
 
-The calling CLI adapter explicitly supplies the console status it owns. With the development checkout installed, save this example under `examples/` in your application directory and run it. It prints `1001`, `3` and `false`, then verifies the copied codes, UID and `Receiver->Source` origin.
+The calling CLI adapter explicitly supplies the console status it owns. After installation, save this example under `examples/` in your application directory and run it. It prints `1001`, `3` and `false`, then verifies the copied codes, UID and `Receiver->Source` origin.
 
 ```php
 <?php
